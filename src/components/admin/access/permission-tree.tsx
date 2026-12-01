@@ -5,6 +5,7 @@ import { Checkbox, Input } from 'antd';
 import { ChevronDown, Search, X } from 'lucide-react';
 
 const GROUPS = [
+  {id:'replacements',name:'Replacement fulfillment',description:'Export delivery details, record shipments and correct tracking.',keys:['replacement.export','replacement.shipment.write','replacement.shipment.correct']},
   {
     id: 'cases',
     name: 'Cases & queues',

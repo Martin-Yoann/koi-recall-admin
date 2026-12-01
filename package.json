@@ -38,6 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "openapi-typescript": "^7.13.0",
+    "playwright": "1.62.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

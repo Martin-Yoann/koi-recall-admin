@@ -1,4 +1,5 @@
 'use client';
+import {CampaignReplacementPolicy} from '@/components/admin/replacements/campaign-replacement-policy';
 
 // ============================================================
 // KOI Admin — Campaign Detail Page (API-first)
@@ -28,10 +29,10 @@ import type { CampaignView } from '@/lib/api-client';
 import { CampaignReadinessPanel } from '@/components/campaign-readiness-panel';
 import { CampaignTranslationEditor } from '@/components/campaign-translation-editor';
 
-type CampaignTab = 'overview' | 'products' | 'remedies' | 'cases' | 'readiness' | 'translations';
+type CampaignTab = 'overview' | 'products' | 'remedies' | 'cases' | 'readiness' | 'translations' | 'replacement';
 
 function isCampaignTab(value: string): value is CampaignTab {
-  return value === 'overview' || value === 'products' || value === 'remedies' || value === 'cases' || value === 'readiness' || value === 'translations';
+  return value === 'overview' || value === 'products' || value === 'remedies' || value === 'cases' || value === 'readiness' || value === 'translations' || value === 'replacement';
 }
 
 export default function CampaignDetailPage() {
@@ -217,6 +218,7 @@ export default function CampaignDetailPage() {
             <TabsTrigger value="cases">Cases</TabsTrigger>
             <TabsTrigger value="readiness">Publication review</TabsTrigger>
             <TabsTrigger value="translations">Languages</TabsTrigger>
+            <TabsTrigger value="replacement">Replacement policy</TabsTrigger>
           </TabsList>
           </div>
           {refreshingTab && (
@@ -344,6 +346,7 @@ export default function CampaignDetailPage() {
             </CardContent>
           </Card>
         </TabsContent>
+        <TabsContent value="replacement"><CampaignReplacementPolicy slug={slug} enabled={activeTab === 'replacement'}/></TabsContent>
       </Tabs>
     </div>
   );

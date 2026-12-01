@@ -9,6 +9,9 @@ import type { StaffRole } from '@/lib/api-client';
 
 /** `resource:action` permission ids — keep in sync with koi-recall-backend. */
 export type Permission =
+  | 'replacement.export'
+  | 'replacement.shipment.write'
+  | 'replacement.shipment.correct'
   | 'campaign.publish'
   | 'case.queue.read'
   | 'case.detail.read'

@@ -51,6 +51,7 @@ import {
 const SIDENAV = [
   { label: "Operations Overview", href: "/", icon: LayoutDashboard },
   { label: "Cases", href: "/cases", icon: FolderOpen },
+  { label: "Replacement Fulfillment", href: "/replacements", icon: Download },
   {
     label: "Queues",
     href: "/queues",

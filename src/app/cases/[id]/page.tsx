@@ -1044,7 +1044,7 @@ function CaseDetailContent({
   const isTerminal = TERMINAL.includes(cse.status);
   const operations = getCaseOperationsView(cse);
   const transitions = operations.transitions;
-  const resolutionActions = operations.resolutionActions;
+  const resolutionActions = operations.resolutionActions.filter(action=>cse.resolution?.workflowVersion!=="no_return_v1" || (action!=="resolution:ship"&&action!=="resolution:complete"));
   const canApproveResolution = resolutionActions.includes("resolution:approve");
   const canCompleteResolution = resolutionActions.includes(
     "resolution:complete",
@@ -2508,6 +2508,7 @@ function CaseDetailContent({
                   </div>
                 )}
 
+                {resolution.workflowVersion === 'no_return_v1' && <Link href={`/replacements?caseReference=${encodeURIComponent(caseRef)}`} className="text-sm text-blue-600 underline">Manage replacement items, delivery and shipment</Link>}
                 {resolution.externalReference && (
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-text-secondary">
                     External reference: {resolution.externalReference}

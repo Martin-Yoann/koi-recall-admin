@@ -186,6 +186,12 @@ export interface CaseConsumer {
 }
 
 export interface CaseResolution {
+  workflowVersion?: string | null;
+  carrierCode?: string | null;
+  carrierName?: string | null;
+  shipmentId?: string | null;
+  shipmentRevision?: number;
+
   id: string;
   caseId: string;
   requestedType: "replacement" | "refund" | null;
@@ -1671,4 +1677,12 @@ export function saveTranslationDraft(slug: string, input: { sourceVersionId: str
 }
 export function transitionTranslation(slug: string, input: { revisionId: string; editVersion: number; action: 'submit' | 'approve' | 'request_changes' | 'publish'; note: string }) {
   return fetchApi<import('./translations').TranslationWorkspace>(`/admin/campaigns/${encodeURIComponent(slug)}/translations/es-US/actions`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(input) });
+}
+
+/** Shared authenticated transport for the replacement workspace. */
+export function replacementApiRequest<T>(path:string,options:RequestInit={}) {
+ return fetchApi<T>(path,{...options,cache:'no-store',headers:{...authHeaders(),...options.headers}});
+}
+export function replacementCsvRequest(path:string,options:RequestInit={}) {
+ return fetchApiText(path,{...options,cache:'no-store',headers:{...authHeaders(),...options.headers}});
 }

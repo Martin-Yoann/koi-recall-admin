@@ -1741,6 +1741,22 @@ export interface components {
              * @example Under review
              */
             publicStatusLabel: string;
+            replacement?: {
+                /** @enum {string} */
+                fulfillmentStatus: "pending" | "shipped" | "legacy_review";
+                items: {
+                    name: string;
+                    quantity: number;
+                }[];
+                shipment: {
+                    carrierCode: string;
+                    carrierName: string;
+                    shippedAt: string;
+                    trackingHomepageUrl: string | null;
+                    trackingNumber: string;
+                    trackingUrl: string | null;
+                } | null;
+            } | null;
             /**
              * @description Display name of the resolution the consumer requested; null when unavailable.
              * @example Replacement
