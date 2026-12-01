@@ -11,7 +11,7 @@ const sku='CDM-CMUL-4ML-018-CT-05';
  if(p==='/admin/sessions/refresh')data={token:'test',sessionId:'test-session',expiresAt:'2099-01-01T00:00:00Z',staffUserId:'00000000-0000-4000-8000-000000000001',role:'ADMIN',displayName:'Owner'};
  else if(p==='/admin/access')data={revision:1,roles:{ADMIN:{name:'Admin',permissions:[]}},permissionNames:{},isOwner:owner,permissions:grants};
  else if(p==='/admin/shipping-carriers')data={items:[{code:'test',name:'Test carrier',enabled:true,officialHosts:['carrier.example'],trackingUrlTemplate:'https://carrier.example/track?n={trackingNumber}',trackingHomepageUrl:null}]};
- else if(p==='/admin/replacements/export'){exports++;contentType='text/csv';data='\ufeffcase_reference,replacement_sku,quantity\r\n'+reference+','+sku+',3\r\n';}
+ else if(p==='/admin/replacements/export'){assert.deepEqual(req.postDataJSON(),{filter:{stage:'pending'},template:false});exports++;contentType='text/csv';data='\ufeffcase_reference,replacement_sku,quantity\r\n'+reference+','+sku+',3\r\n';}
  else if(p==='/admin/replacements'){const items=u.searchParams.get('stage')===row.stage?[row]:[];data={items,total:items.length,page:1,pageSize:25};}
  else if(p.endsWith('/resolution/replacement-items')){const b=req.postDataJSON();posts.push(b);row={...row,replacementItems:b.items,version:row.version+1};data={resolution:row};}
  else if(p.endsWith('/shipment/correction')){corrections++;const b=req.postDataJSON();posts.push(b);assert.ok(req.headers()['idempotency-key']);row={...row,trackingNumber:b.trackingNumber,version:row.version+1,shipmentRevision:2};data={outcome:'recorded',resolution:row,shipmentId:'shipment',shipmentRevision:2};}

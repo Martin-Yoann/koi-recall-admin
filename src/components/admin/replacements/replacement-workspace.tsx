@@ -125,7 +125,14 @@ export default function ReplacementWorkspace() {
         {
           ...(selected.length
             ? { caseReferences: selected }
-            : { filter: applied }),
+            : {
+                filter: {
+                  stage,
+                  ...Object.fromEntries(
+                    Object.entries(applied).filter(([, value]) => value),
+                  ),
+                },
+              }),
           template,
         },
       );
