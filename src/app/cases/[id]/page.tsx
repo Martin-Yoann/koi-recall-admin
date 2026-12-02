@@ -6,7 +6,10 @@
 // Legal transitions mirror backend ADR-0004 B8 state machine.
 // ============================================================
 
-import { getResolutionApprovalView } from '@/lib/resolution-approval';
+import {
+  getResolutionApprovalView,
+  getResolutionCompletionHint,
+} from "@/lib/resolution-approval";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Input, Select, Skeleton } from "antd";
@@ -348,7 +351,8 @@ function CaseDetailContent({
   const [repSubmitting, setRepSubmitting] = useState(false);
   const [repError, setRepError] = useState<string | null>(null);
   const [escalations, setEscalations] = useState<CaseEscalation[] | null>(null);
-  const [escCategory, setEscCategory] = useState<CaseEscalationCategory>("legal");
+  const [escCategory, setEscCategory] =
+    useState<CaseEscalationCategory>("legal");
   const [escReason, setEscReason] = useState("");
   const [escSubmitting, setEscSubmitting] = useState(false);
   const [escError, setEscError] = useState<string | null>(null);
@@ -778,7 +782,9 @@ function CaseDetailContent({
 
   const submitEscalationOpen = async () => {
     if (escReason.trim().length < 10) {
-      setEscError("An escalation reason of at least 10 characters is required.");
+      setEscError(
+        "An escalation reason of at least 10 characters is required.",
+      );
       return;
     }
     setEscSubmitting(true);
@@ -815,7 +821,9 @@ function CaseDetailContent({
       await refreshEscalations();
       await refresh();
     } else {
-      setEscCloseError(result.error?.detail || "Failed to close the escalation.");
+      setEscCloseError(
+        result.error?.detail || "Failed to close the escalation.",
+      );
     }
     setEscSubmitting(false);
   };
@@ -894,7 +902,10 @@ function CaseDetailContent({
   const handleResolutionAction = async (action: ResolutionAction) => {
     if (!record?.resolution) return;
 
-    if (action === "resolution:approve" && !resolutionType) { setActionError("Verify campaign remedy configuration before approval."); return; }
+    if (action === "resolution:approve" && !resolutionType) {
+      setActionError("Verify campaign remedy configuration before approval.");
+      return;
+    }
     const note = resolutionNote.trim();
     // Recording a shipment carries its own fact (the tracking number) and
     // needs no narrative note; every other action does.
@@ -1050,8 +1061,15 @@ function CaseDetailContent({
   const operations = getCaseOperationsView(cse);
   const transitions = operations.transitions;
   const resolution = cse.resolution;
-  const approvalView = getResolutionApprovalView(cse.resolutionPolicy, resolution?.requestedType, resolutionTypeOverride);
-  const resolutionActions = operations.resolutionActions.filter(action => action !== "resolution:approve" || approvalView.mode !== "blocked");
+  const approvalView = getResolutionApprovalView(
+    cse.resolutionPolicy,
+    resolution?.requestedType,
+    resolutionTypeOverride,
+  );
+  const resolutionActions = operations.resolutionActions.filter(
+    (action) =>
+      action !== "resolution:approve" || approvalView.mode !== "blocked",
+  );
   const canApproveResolution = resolutionActions.includes("resolution:approve");
   const canCompleteResolution = resolutionActions.includes(
     "resolution:complete",
@@ -1755,7 +1773,9 @@ function CaseDetailContent({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-800">
                     <Clock className="h-3 w-3" aria-hidden="true" />
-                    Pending {pendingHoursSince(cse.incident.companyObtainedAt)}{" "}
+                    Pending {pendingHoursSince(
+                      cse.incident.companyObtainedAt,
+                    )}{" "}
                     since company obtained
                   </span>
                   <Link
@@ -1854,7 +1874,10 @@ function CaseDetailContent({
             />
             Escalations
           </CardTitle>
-          <p data-slot="card-description" className="text-xs text-text-tertiary">
+          <p
+            data-slot="card-description"
+            className="text-xs text-text-tertiary"
+          >
             Legal, regulator, media and other out-of-band conversations. The
             five report-gated categories keep a reportability review owed until
             it is decided.
@@ -2112,7 +2135,11 @@ function CaseDetailContent({
               </>
             )}
             {repError && (
-              <p role="alert" aria-live="polite" className="text-xs text-red-600">
+              <p
+                role="alert"
+                aria-live="polite"
+                className="text-xs text-red-600"
+              >
                 {repError}
               </p>
             )}
@@ -2186,7 +2213,7 @@ function CaseDetailContent({
                 <p className="text-xs text-text-tertiary mt-0.5">
                   {resolution?.status === "externally_completed"
                     ? `Recorded${resolution?.completedAt ? ` on ${formatAdminDate(resolution.completedAt)}` : ""}.`
-                    : "Approve the resolution, then record its external completion."}
+                    : getResolutionCompletionHint(cse)}
                 </p>
               </div>
               {resolution?.status !== "externally_completed" && (
@@ -2513,7 +2540,22 @@ function CaseDetailContent({
                   </div>
                 )}
 
-                {resolution.workflowVersion === 'no_return_v1' && <Link href={`/replacements?caseReference=${encodeURIComponent(caseRef)}`} className="text-sm text-blue-600 underline">Manage replacement items, delivery and shipment</Link>}
+                {cse.resolutionPolicy?.reviewReason &&
+                  resolution.status !== "requested" && (
+                    <p role="status" className="text-sm text-amber-700">
+                      The recorded resolution differs from its campaign version.
+                      Review the original commitment; historical fulfillment and
+                      refund records are preserved.
+                    </p>
+                  )}
+                {resolution.workflowVersion === "no_return_v1" && (
+                  <Link
+                    href={`/replacements?caseReference=${encodeURIComponent(caseRef)}`}
+                    className="text-sm text-blue-600 underline"
+                  >
+                    Manage replacement items, delivery and shipment
+                  </Link>
+                )}
                 {resolution.externalReference && (
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-text-secondary">
                     External reference: {resolution.externalReference}
@@ -2564,17 +2606,31 @@ function CaseDetailContent({
                           <label htmlFor="resolution-type" className="sr-only">
                             Resolution type
                           </label>
-                          {approvalView.mode === "fixed" ? <p className="text-sm font-medium">{resolutionType === "replacement" ? "Replacement" : "Refund"}</p> : <Select
-                            id="resolution-type"
-                            value={resolutionType}
-                            onChange={(val) =>
-                              setResolutionTypeOverride(
-                                val as "replacement" | "refund",
-                              )
-                            }
-                            className="flex-1"
-                            options={approvalView.options.map(value => ({ value, label: value === "replacement" ? "Replacement" : "Refund" }))}
-                          />}
+                          {approvalView.mode === "fixed" ? (
+                            <p className="text-sm font-medium">
+                              {resolutionType === "replacement"
+                                ? "Replacement"
+                                : "Refund"}
+                            </p>
+                          ) : (
+                            <Select
+                              id="resolution-type"
+                              value={resolutionType}
+                              onChange={(val) =>
+                                setResolutionTypeOverride(
+                                  val as "replacement" | "refund",
+                                )
+                              }
+                              className="flex-1"
+                              options={approvalView.options.map((value) => ({
+                                value,
+                                label:
+                                  value === "replacement"
+                                    ? "Replacement"
+                                    : "Refund",
+                              }))}
+                            />
+                          )}
                           {resolutionType === "refund" ? (
                             <>
                               <label

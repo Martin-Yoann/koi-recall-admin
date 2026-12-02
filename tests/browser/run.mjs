@@ -38,26 +38,28 @@ async function main() {
       await delay(250);
     }
     if (!ready) throw new Error("Browser test server did not become ready.");
-    await new Promise((resolve, reject) => {
-      const test = spawn(
-        process.execPath,
-        [path.join(import.meta.dirname, "access-policy.mjs")],
-        {
+    for (const script of [
+      path.join(import.meta.dirname, "access-policy.mjs"),
+      path.resolve("scripts/replacement-regression.cjs"),
+    ]) {
+      await new Promise((resolve, reject) => {
+        const test = spawn(process.execPath, [script], {
           stdio: "inherit",
           windowsHide: true,
           env: {
             ...process.env,
             ADMIN_BROWSER_BASE_URL: "http://127.0.0.1:3024",
+            VERIFICATION_BASE: "http://127.0.0.1:3024",
           },
-        },
-      );
-      test.on("error", reject);
-      test.on("exit", (code) =>
-        code === 0
-          ? resolve()
-          : reject(new Error(`Browser regressions failed (${code}).`)),
-      );
-    });
+        });
+        test.on("error", reject);
+        test.on("exit", (code) =>
+          code === 0
+            ? resolve()
+            : reject(new Error(`Browser regressions failed (${code}).`)),
+        );
+      });
+    }
   } finally {
     server.kill();
   }
