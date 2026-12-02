@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- This .cjs regression runner uses Node.js CommonJS. */
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=process.env.VERIFICATION_BASE||'http://localhost:3106';
