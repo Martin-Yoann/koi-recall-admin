@@ -21,7 +21,9 @@ function downloadCsv(filename: string, csv: string) {
 
 export default function ExportsPage() {
   const { isAuthenticated, isLoading: authLoading, openLogin } = useAdminAuth();
-  const { can } = usePermissions();
+  const { can, refundExportCreationEnabled } = usePermissions();
+  const canExport = can('case.export');
+  const canCreate = canExport && refundExportCreationEnabled;
   const toast = useToast();
   const [batches, setBatches] = useState<RefundExportBatch[]>([]);
   const [loading, setLoading] = useState(false);
@@ -32,6 +34,7 @@ export default function ExportsPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const fetchBatches = useCallback(async () => {
+    if (!canExport) return;
     setLoading(true);
     setError(null);
     const result = await listRefundExports();
@@ -45,7 +48,7 @@ export default function ExportsPage() {
       setError(result.error?.detail || 'Failed to load refund exports.');
     }
     setLoading(false);
-  }, []);
+  }, [canExport]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated) return;
@@ -56,6 +59,7 @@ export default function ExportsPage() {
   }, [authLoading, fetchBatches, isAuthenticated]);
 
   const handleCreate = async () => {
+    if (!canCreate) return;
     const trimmedPurpose = purpose.trim();
     if (!trimmedPurpose || trimmedPurpose.length > 500) {
       setFormError('Enter a purpose between 1 and 500 characters.');
@@ -95,7 +99,7 @@ export default function ExportsPage() {
           >
             Refresh
           </Button>
-          {can('case.export') && (
+          {canCreate && (
             <Button
               type="primary"
               icon={<Download className="h-4 w-4" />}
@@ -108,6 +112,7 @@ export default function ExportsPage() {
         </div>
       </div>
 
+      {!refundExportCreationEnabled && <p role="status" className="text-sm text-text-secondary">New refund exports are currently disabled. Existing export history remains available to authorized staff.</p>}
       <div className="rounded-xl border bg-surface-elevated overflow-hidden">
         <div className="px-5 py-4 border-b flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-text-primary">Export History</h2>
@@ -146,7 +151,7 @@ export default function ExportsPage() {
       </div>
 
       <Modal
-        open={createOpen}
+        open={createOpen && canCreate}
         onCancel={() => setCreateOpen(false)}
         title="New Refund Export"
         okText={submitting ? 'Generating…' : 'Generate Export'}

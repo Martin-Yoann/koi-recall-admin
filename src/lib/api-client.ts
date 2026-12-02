@@ -292,7 +292,10 @@ export interface CaseIncidentReport {
   failureModeOtherDescription?: string;
 }
 
+export interface ResolutionPolicy { campaignVersionId: string; status: 'ready' | 'blocked'; allowedApprovalTypes: Array<'replacement' | 'refund'>; blockingReason: string | null; reviewReason: string | null; }
+
 export interface CaseDetail {
+  resolutionPolicy?: ResolutionPolicy;
   caseReference: string;
   status: string;
   subtype: string;
@@ -1651,6 +1654,7 @@ export function isAuthError(result: ApiResult<unknown>): boolean {
 }
 
 export interface AccessPolicySnapshot {
+  operationalConfig?: { refundExportCreationEnabled: boolean };
   revision: number;
   roles: Record<string, { name: string; description?: string; permissions: string[] }>;
   permissionNames: Record<string, string>;
@@ -1664,7 +1668,7 @@ export function getAccessPolicy(): Promise<ApiResult<AccessPolicySnapshot>> {
 
 export function saveAccessPolicy(policy: Pick<AccessPolicySnapshot, 'roles' | 'permissionNames' | 'revision'>): Promise<ApiResult<AccessPolicySnapshot>> {
   return fetchApi<AccessPolicySnapshot>('/admin/access', {
-    method: 'PUT', headers: authHeaders(), body: JSON.stringify(policy),
+    method: 'PUT', headers: authHeaders(), body: JSON.stringify({ roles: policy.roles, permissionNames: policy.permissionNames, revision: policy.revision }),
   });
 }
 

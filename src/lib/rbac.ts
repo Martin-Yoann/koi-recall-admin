@@ -2,7 +2,7 @@
 
 // Authorization comes from the backend's current access policy.
 
-import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getAccessPolicy, type AccessPolicySnapshot } from '@/lib/api-client';
 import { useAdminAuth } from '@/lib/admin-auth';
 import type { StaffRole } from '@/lib/api-client';
@@ -43,35 +43,48 @@ const AccessContext = createContext<AccessContextValue>({ policy: null, error: n
 
 /** One server-backed snapshot shared by navigation, actions, and access management. */
 export function AccessPolicyProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading, user } = useAdminAuth();
-  const [snapshot, setSnapshot] = useState<{ userId: string; policy: AccessPolicySnapshot } | null>(null);
+  const { user, isAuthenticated } = useAdminAuth();
+  return createElement(SessionAccessPolicyProvider, { key: `${isAuthenticated}:${user?.staffUserId ?? ''}:${user?.token ?? ''}` }, children);
+}
+
+function SessionAccessPolicyProvider({ children }: { children?: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAdminAuth();
+  const [policy, setPolicy] = useState<AccessPolicySnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const userId = user?.staffUserId ?? '';
-  const adopt = useCallback((policy: AccessPolicySnapshot) => setSnapshot((previous) =>
-    previous?.userId === userId && previous.policy.revision > policy.revision ? previous : { userId, policy }), [userId]);
+  const generation = useRef(0);
+  const mounted = useRef(false);
+  const adopt = useCallback((next: AccessPolicySnapshot) => {
+    ++generation.current;
+    if (!mounted.current) return;
+    setPolicy(previous => previous && previous.revision > next.revision ? previous : next);
+    setError(null);
+  }, []);
   const reload = useCallback(async () => {
     if (!isAuthenticated || isLoading) return;
+    const request = ++generation.current;
     const result = await getAccessPolicy();
-    if (result.ok) { adopt(result.data); setError(null); }
-    else { setError(result.error.detail || 'Failed to load access policy.'); setSnapshot(null); }
-  }, [adopt, isAuthenticated, isLoading]);
+    if (!mounted.current || generation.current !== request) return;
+    if (result.ok) {
+      setPolicy(previous => previous && previous.revision > result.data.revision ? previous : result.data);
+      setError(null);
+    } else {
+      setPolicy(null);
+      setError(result.error.detail || 'Failed to load access policy.');
+    }
+  }, [isAuthenticated, isLoading]);
+  const deactivate = useCallback(() => { mounted.current = false; ++generation.current; }, []);
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      if (!isAuthenticated || isLoading) return;
-      const result = await getAccessPolicy();
-      if (!active) return;
-      if (result.ok) { adopt(result.data); setError(null); }
-      else { setError(result.error.detail || 'Failed to load access policy.'); setSnapshot(null); }
-    };
-    void load();
-    const timer = window.setInterval(() => { void load(); }, 30000);
-    const onFocus = () => { void load(); };
+    mounted.current = true;
+    const initial = window.setTimeout(() => { void reload(); }, 0);
+    const timer = window.setInterval(() => { void reload(); }, 30000);
+    const onFocus = () => { void reload(); };
     window.addEventListener('focus', onFocus);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
-  }, [adopt, isAuthenticated, isLoading]);
-  const policy = isAuthenticated && snapshot?.userId === userId ? snapshot.policy : null;
-  return createElement(AccessContext.Provider, { value: { policy, error, reload, adopt } }, children);
+    return () => { deactivate(); window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [reload, deactivate]);
+  const value = useMemo(() => ({ policy: isAuthenticated ? policy : null, error, reload, adopt }), [isAuthenticated, policy, error, reload, adopt]);
+  // createElement stores these callbacks; it does not execute them during render.
+  // eslint-disable-next-line react-hooks/refs
+  return createElement(AccessContext.Provider, { value }, children);
 }
 
 export function useAccessPolicy() { return useContext(AccessContext); }
@@ -80,6 +93,7 @@ export function usePermissions() {
   const { user, isAuthenticated } = useAdminAuth();
   const { policy } = useAccessPolicy();
   return {
+    refundExportCreationEnabled: policy?.operationalConfig?.refundExportCreationEnabled === true,
     role: user?.role,
     isAuthenticated,
     isOwner: policy?.isOwner ?? false,

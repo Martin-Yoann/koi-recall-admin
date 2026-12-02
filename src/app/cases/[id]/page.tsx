@@ -6,6 +6,7 @@
 // Legal transitions mirror backend ADR-0004 B8 state machine.
 // ============================================================
 
+import { getResolutionApprovalView } from '@/lib/resolution-approval';
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Input, Select, Skeleton } from "antd";
@@ -434,6 +435,9 @@ function CaseDetailContent({
     const result = await getCaseDetail(caseRef, piiLevelRef.current);
     if (!mountedRef.current) return;
     if (result.ok) {
+      setResolutionTypeOverride(null);
+      setRefundAmount("");
+      setRefundCurrency("USD");
       setRecord(result.data.case);
       setViewingRawPii(result.data.case.consumer.piiTier === "raw");
       setDocAccess({});
@@ -890,6 +894,7 @@ function CaseDetailContent({
   const handleResolutionAction = async (action: ResolutionAction) => {
     if (!record?.resolution) return;
 
+    if (action === "resolution:approve" && !resolutionType) { setActionError("Verify campaign remedy configuration before approval."); return; }
     const note = resolutionNote.trim();
     // Recording a shipment carries its own fact (the tracking number) and
     // needs no narrative note; every other action does.
@@ -928,7 +933,7 @@ function CaseDetailContent({
     const result = await runResolutionAction(caseRef, action, {
       note,
       expectedVersion: record.resolution.version,
-      type: resolutionType,
+      type: resolutionType ?? undefined,
       refundAmountMinor,
       currency: refundCurrency.trim().toUpperCase() || undefined,
       externalReference: externalReference.trim() || undefined,
@@ -1044,16 +1049,16 @@ function CaseDetailContent({
   const isTerminal = TERMINAL.includes(cse.status);
   const operations = getCaseOperationsView(cse);
   const transitions = operations.transitions;
-  const resolutionActions = operations.resolutionActions.filter(action=>cse.resolution?.workflowVersion!=="no_return_v1" || (action!=="resolution:ship"&&action!=="resolution:complete"));
+  const resolution = cse.resolution;
+  const approvalView = getResolutionApprovalView(cse.resolutionPolicy, resolution?.requestedType, resolutionTypeOverride);
+  const resolutionActions = operations.resolutionActions.filter(action => action !== "resolution:approve" || approvalView.mode !== "blocked");
   const canApproveResolution = resolutionActions.includes("resolution:approve");
   const canCompleteResolution = resolutionActions.includes(
     "resolution:complete",
   );
   const canShipResolution = resolutionActions.includes("resolution:ship");
-  const resolution = cse.resolution;
-  /** Approval type pre-fills from what the consumer requested (overridable). */
-  const resolutionType =
-    resolutionTypeOverride ?? resolution?.requestedType ?? "replacement";
+  /** Approval choices come from the case-bound server policy. */
+  const resolutionType = approvalView.type;
   const assignedStaff = staff.find((s) => s.id === cse.assignedToStaffUserId);
   // Empty when the consumer's stored details could not be decrypted — an
   // unreadable name must not be interpolated as the literal "undefined".
@@ -2181,7 +2186,7 @@ function CaseDetailContent({
                 <p className="text-xs text-text-tertiary mt-0.5">
                   {resolution?.status === "externally_completed"
                     ? `Recorded${resolution?.completedAt ? ` on ${formatAdminDate(resolution.completedAt)}` : ""}.`
-                    : "Approve the resolution, then record its external completion (refund batch or fulfilment reference)."}
+                    : "Approve the resolution, then record its external completion."}
                 </p>
               </div>
               {resolution?.status !== "externally_completed" && (
@@ -2559,7 +2564,7 @@ function CaseDetailContent({
                           <label htmlFor="resolution-type" className="sr-only">
                             Resolution type
                           </label>
-                          <Select
+                          {approvalView.mode === "fixed" ? <p className="text-sm font-medium">{resolutionType === "replacement" ? "Replacement" : "Refund"}</p> : <Select
                             id="resolution-type"
                             value={resolutionType}
                             onChange={(val) =>
@@ -2568,11 +2573,8 @@ function CaseDetailContent({
                               )
                             }
                             className="flex-1"
-                            options={[
-                              { value: "replacement", label: "Replacement" },
-                              { value: "refund", label: "Refund" },
-                            ]}
-                          />
+                            options={approvalView.options.map(value => ({ value, label: value === "replacement" ? "Replacement" : "Refund" }))}
+                          />}
                           {resolutionType === "refund" ? (
                             <>
                               <label

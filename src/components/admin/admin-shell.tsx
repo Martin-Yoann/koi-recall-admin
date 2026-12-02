@@ -101,7 +101,7 @@ const PROCESS_STEPS = [
   },
   {
     label: "Decision",
-    detail: "Approve refund/replacement or reject / duplicate.",
+    detail: "Review the allowed resolution or reject / duplicate.",
     href: "/cases?status=approved",
   },
   {
@@ -381,12 +381,12 @@ const TRANSITION_CHILD =
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { requestLeave } = useNavigationGuard();
-  const { can } = usePermissions();
+  const { can, refundExportCreationEnabled } = usePermissions();
   const navAllowed = (href: string) => {
     if (href === '/access' || href === '/access/permissions') return true;
     if (href === '/access/staff') return can('staff.read');
     if (href === '/access/audit') return can('audit.read');
-    if (href === '/exports') return can('case.export');
+    if (href === '/exports') return can('case.export') && refundExportCreationEnabled;
     if (href === '/disposal-instructions') return can('disposal.instructions.publish');
     if (href === '/disposal') return can('disposal.review');
     return can('case.queue.read');

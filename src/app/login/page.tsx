@@ -15,7 +15,7 @@ import { useAdminAuth } from '@/lib/admin-auth';
 
 const INTRO = [
   { icon: FileText, title: 'Case review', text: 'Intake and resolve consumer recall claims' },
-  { icon: Download, title: 'Refund exports', text: 'Generate finance-reconciliation CSVs in one click' },
+  { icon: Download, title: 'Case exports', text: 'Export authorized case records for operational review' },
   { icon: ShieldCheck, title: 'Audit trail', text: 'Compliance-grade logging of every action' },
 ];
 
@@ -99,7 +99,7 @@ export default function LoginPage() {
 
           <motion.p variants={item} className="mt-4 text-white/60 leading-relaxed text-[15px]">
             One place for your operations and compliance teams to run every recall: triage consumer
-            claims, review evidence, request missing information, approve refunds and replacements,
+            claims, review evidence, request missing information, approve permitted resolutions,
             and export reconciliation files — end to end.
           </motion.p>
 
