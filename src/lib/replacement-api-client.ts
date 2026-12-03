@@ -1,4 +1,5 @@
 import { replacementApiRequest, replacementCsvRequest } from "./api-client";
+import { replacementErrorMessage } from "./replacement-error";
 export const REPLACEMENT_SKU = "CDM-CMUL-4ML-018-CT-05";
 export interface Item {
   lineId: string;
@@ -83,7 +84,9 @@ export async function replacementRequest<T>(
     ...(key ? { headers: { "Idempotency-Key": key } } : {}),
   });
   if (!result.ok)
-    throw new Error(result.error.detail || "Replacement request failed.");
+    throw new Error(
+      replacementErrorMessage(result.status, result.error.detail),
+    );
   return result.data;
 }
 export async function replacementDownload(
@@ -95,7 +98,10 @@ export async function replacementDownload(
     method: body === undefined ? "GET" : "POST",
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (!result.ok) throw new Error(result.error.detail || "Download failed.");
+  if (!result.ok)
+    throw new Error(
+      replacementErrorMessage(result.status, result.error.detail),
+    );
   const url = URL.createObjectURL(
     new Blob([result.data.text], { type: "text/csv;charset=utf-8" }),
   );

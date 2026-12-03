@@ -171,7 +171,13 @@ export function ReplacementItemsForm({
     <Form
       layout="vertical"
       initialValues={{ quantity: row.replacementItems?.[0]?.quantity }}
-      onFinish={async ({ quantity }: { quantity: number }) => {
+      onFinish={async ({
+        quantity,
+        reason,
+      }: {
+        quantity: number;
+        reason: string;
+      }) => {
         setBusy(true);
         setError("");
         try {
@@ -179,6 +185,7 @@ export function ReplacementItemsForm({
             `/admin/cases/${row.caseReference}/resolution/replacement-items`,
             {
               expectedVersion: row.version,
+              reason: reason.trim(),
               items: [
                 {
                   lineId:
@@ -211,6 +218,26 @@ export function ReplacementItemsForm({
         rules={[{ required: true }, { type: "number", min: 1, max: 100 }]}
       >
         <InputNumber min={1} max={100} precision={0} />
+      </Form.Item>
+      <Form.Item
+        label="Approval reason"
+        name="reason"
+        extra="Explain the approved quantity. Do not include delivery contact details."
+        rules={[
+          {
+            required: true,
+            whitespace: true,
+            message: "Enter an approval reason.",
+          },
+          {
+            min: 10,
+            max: 1000,
+            transform: (value: string) => value?.trim(),
+            message: "Use 10 to 1000 characters for the approval reason.",
+          },
+        ]}
+      >
+        <Input.TextArea rows={3} />
       </Form.Item>
       {error && <Alert type="error" title={error} className="mb-3" />}
       <Button type="primary" htmlType="submit" loading={busy}>

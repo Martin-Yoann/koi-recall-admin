@@ -39,6 +39,7 @@ export default function ReplacementWorkspace() {
   const { can, isOwner } = usePermissions();
   const canRead = can("case.queue.read");
   const canWrite = can("replacement.shipment.write");
+  const canApprove = can("case.status.transition");
   const canExport =
     can("replacement.export") && can("case.detail.read_pii_raw");
   const [stage, setStage] = useState("pending");
@@ -234,27 +235,31 @@ export default function ReplacementWorkspace() {
           {r.workflowVersion === "no_return_v1" &&
             !r.shipmentId &&
             r.caseStatus === "approved" &&
-            canWrite && (
+            (canWrite || canApprove) && (
               <>
-                <Button
-                  size="small"
-                  onClick={() => setActive({ kind: "items", row: r })}
-                >
-                  Confirm quantity
-                </Button>
-                {can("case.detail.read_pii_raw") && (
+                {canApprove && (
+                  <Button
+                    size="small"
+                    onClick={() => setActive({ kind: "items", row: r })}
+                  >
+                    Confirm quantity
+                  </Button>
+                )}
+                {canWrite && can("case.detail.read_pii_raw") && (
                   <Button size="small" onClick={() => void editContact(r)}>
                     Delivery contact
                   </Button>
                 )}
-                <Button
-                  size="small"
-                  type="primary"
-                  disabled={r.stage !== "pending"}
-                  onClick={() => setActive({ kind: "ship", row: r })}
-                >
-                  Record shipment
-                </Button>
+                {canWrite && (
+                  <Button
+                    size="small"
+                    type="primary"
+                    disabled={r.stage !== "pending"}
+                    onClick={() => setActive({ kind: "ship", row: r })}
+                  >
+                    Record shipment
+                  </Button>
+                )}
               </>
             )}
           {r.shipmentId && r.workflowVersion === "no_return_v1" && (

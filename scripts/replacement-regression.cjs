@@ -34,8 +34,12 @@ const sku = "CDM-CMUL-4ML-018-CT-05";
       commits = 0;
     const posts = [];
     let owner = true;
+    let rejectQuantityOnce = true;
+    let largeQueue = false;
+    const queuePages = [];
     let grants = [
       "case.queue.read",
+      "case.status.transition",
       "case.detail.read_pii_raw",
       "replacement.export",
       "replacement.shipment.write",
@@ -137,9 +141,36 @@ const sku = "CDM-CMUL-4ML-018-CT-05";
           sku +
           ",3\r\n";
       } else if (p === "/admin/replacements") {
-        const items = u.searchParams.get("stage") === row.stage ? [row] : [];
-        data = { items, total: items.length, page: 1, pageSize: 25 };
+        if (largeQueue) {
+          const current = Number(u.searchParams.get("page") || "1");
+          queuePages.push(current);
+          const start = (current - 1) * 25;
+          const items = Array.from(
+            { length: Math.max(0, Math.min(25, 1003 - start)) },
+            (_, index) => ({
+              ...row,
+              caseReference: `KOI-R3PG-${String(start + index).padStart(8, "0")}`,
+            }),
+          );
+          data = { items, total: 1003, page: current, pageSize: 25 };
+        } else {
+          const items = u.searchParams.get("stage") === row.stage ? [row] : [];
+          data = { items, total: items.length, page: 1, pageSize: 25 };
+        }
       } else if (p.endsWith("/resolution/replacement-items")) {
+        if (rejectQuantityOnce) {
+          rejectQuantityOnce = false;
+          return route.fulfill({
+            status: 422,
+            headers: { ...headers, "content-type": "application/problem+json" },
+            body: JSON.stringify({
+              type: "https://api.example.invalid/problems/validation-error",
+              status: 422,
+              detail: "PRIVATE_ADDRESS_SECRET_TOKEN",
+              requestId: "r6-test",
+            }),
+          });
+        }
         const b = req.postDataJSON();
         posts.push(b);
         row = { ...row, replacementItems: b.items, version: row.version + 1 };
@@ -231,7 +262,90 @@ const sku = "CDM-CMUL-4ML-018-CT-05";
         body: typeof data === "string" ? data : JSON.stringify(data),
       });
     });
+    owner = false;
+    const originalGrants = grants;
+    grants = ["case.queue.read", "case.status.transition"];
     await page.goto(base + "/replacements");
+    await page
+      .getByRole("button", { name: "Confirm quantity", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Record shipment", exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Delivery contact", exact: true })
+        .count(),
+      0,
+    );
+    await page
+      .getByRole("button", { name: "Confirm quantity", exact: true })
+      .click();
+    await page.getByLabel("Approved replacement quantity").fill("4");
+    await page
+      .getByRole("button", { name: "Confirm replacement item and quantity" })
+      .click();
+    await page
+      .getByText("Enter an approval reason.", { exact: true })
+      .waitFor();
+    assert.equal(posts.length, 0);
+    await page
+      .getByLabel("Approval reason", { exact: true })
+      .fill("Reviewer verified four eligible units.");
+    await page
+      .getByRole("button", { name: "Confirm replacement item and quantity" })
+      .click();
+    await page.getByText(/Please check the required fields/).waitFor();
+    assert.equal(await page.getByRole("dialog").isVisible(), true);
+    assert.equal(
+      await page.getByLabel("Approved replacement quantity").inputValue(),
+      "4",
+    );
+    assert.equal(
+      await page.getByLabel("Approval reason", { exact: true }).inputValue(),
+      "Reviewer verified four eligible units.",
+    );
+    assert.equal(
+      await page.getByText("PRIVATE_ADDRESS_SECRET_TOKEN").count(),
+      0,
+    );
+    assert.equal(posts.length, 0);
+    await page
+      .getByRole("button", { name: "Confirm replacement item and quantity" })
+      .click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(posts[0].reason, "Reviewer verified four eligible units.");
+    assert.equal(posts[0].items[0].quantity, 4);
+    row = {
+      ...row,
+      version: 1,
+      replacementItems: [{ ...row.replacementItems[0], quantity: 3 }],
+    };
+    posts.length = 0;
+    grants = [
+      "case.queue.read",
+      "replacement.shipment.write",
+      "case.detail.read_pii_raw",
+    ];
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Record shipment", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Confirm quantity", exact: true })
+        .count(),
+      0,
+    );
+    await page
+      .getByRole("button", { name: "Delivery contact", exact: true })
+      .waitFor();
+    owner = true;
+    grants = originalGrants;
+    await page.reload();
     await page
       .getByRole("heading", { name: "Replacement fulfillment" })
       .waitFor();
@@ -256,6 +370,9 @@ const sku = "CDM-CMUL-4ML-018-CT-05";
     assert.equal(shipments, 0);
     await page.getByRole("button", { name: "Confirm quantity" }).click();
     await page.getByLabel("Approved replacement quantity").fill("4");
+    await page
+      .getByLabel("Approval reason", { exact: true })
+      .fill("Owner confirmed four eligible replacement units.");
     await page
       .getByRole("button", { name: "Confirm replacement item and quantity" })
       .click();
@@ -357,9 +474,24 @@ const sku = "CDM-CMUL-4ML-018-CT-05";
       await page.getByRole("button", { name: "Carrier settings" }).count(),
       0,
     );
+    largeQueue = true;
+    await page.reload();
+    await page.getByText("KOI-R3PG-00000000", { exact: true }).waitFor();
+    const pagination = page.locator(".ant-pagination");
+    await pagination.getByTitle("2", { exact: true }).click();
+    await page.getByText("KOI-R3PG-00000025", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByText("KOI-R3PG-00000000", { exact: true }).count(),
+      0,
+    );
+    await pagination.getByTitle("41", { exact: true }).click();
+    await page.getByText("KOI-R3PG-00001002", { exact: true }).waitFor();
+    assert.equal(await page.locator("tbody tr.ant-table-row").count(), 3);
+    assert.equal(queuePages.at(-1), 41);
+    assert.ok(queuePages.includes(2));
     assert.deepEqual(runtime, []);
     console.log(
-      "PASS admin repeated export, explicit approved quantity, leading-zero shipment, correction, preview close without commit and explicit valid-row commit",
+      "PASS admin quantity permissions/reason, repeated export, shipment correction, valid-row commit and 1003-row queue pagination",
     );
     await context.close();
   } finally {
